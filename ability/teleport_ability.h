@@ -25,9 +25,12 @@ public:
 
 	bool NeedsTarget() const override;
 
+	int GetUpgradeCount() const override;
+
 private:
 	int radius_;
 	int energy_cost_;
+	int upgrade_count_ = 0;
 };
 
 

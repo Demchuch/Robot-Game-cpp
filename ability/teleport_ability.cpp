@@ -33,6 +33,7 @@ std::string TeleportAbility::GetName() const {
 
 void TeleportAbility::Upgrade() {
 	energy_cost_ = std::max(kTeleportMinCost, energy_cost_ - kTeleportCostUpgrade);
+	++upgrade_count_;
 }
 
 bool TeleportAbility::Use(Robot &user, int target_row, int target_col,
@@ -63,4 +64,8 @@ AbilityType TeleportAbility::GetType() const {
 
 bool TeleportAbility::NeedsTarget() const {
 	return true;
+}
+
+int TeleportAbility::GetUpgradeCount() const {
+	return upgrade_count_;
 }

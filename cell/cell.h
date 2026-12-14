@@ -23,6 +23,8 @@ public:
 
 	void SetKnown();
 
+	void SetKnown(bool is_known);
+
 	void SetWalkable(bool is_walkable);
 
 	void SetMovementCost(int movement_cost);

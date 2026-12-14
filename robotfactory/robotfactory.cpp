@@ -77,3 +77,18 @@ bool RobotFactory::IsReadyToSpawn() const {
 int RobotFactory::GetCol() const {
 	return col_;
 }
+
+int RobotFactory::GetTurnsBetweenSpawns() const {
+	return turns_between_spawns_;
+}
+
+int RobotFactory::GetTurnsSinceSpawn() const {
+	return turns_since_spawn_;
+}
+
+void RobotFactory::SetTurnsSinceSpawn(int turns) {
+	if (turns < 0 || turns > turns_between_spawns_) {
+		throw std::invalid_argument("turns_since_spawn is out of range");
+	}
+	turns_since_spawn_ = turns;
+}

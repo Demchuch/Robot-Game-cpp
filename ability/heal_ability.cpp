@@ -30,6 +30,7 @@ std::string HealAbility::GetName() const {
 
 void HealAbility::Upgrade() {
 	heal_amount_ += kHealUpgrade;
+	++upgrade_count_;
 }
 
 bool HealAbility::Use(Robot &user, int /*target_row*/, int /*target_col*/,
@@ -53,4 +54,8 @@ AbilityType HealAbility::GetType() const {
 
 bool HealAbility::NeedsTarget() const {
 	return false;
+}
+
+int HealAbility::GetUpgradeCount() const {
+	return upgrade_count_;
 }

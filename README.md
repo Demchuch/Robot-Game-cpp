@@ -14,6 +14,7 @@ At the start you pick one of four abilities. Then enter a command and press Ente
 | `1`-`4` | use the ability in the given slot (only slots you already own) |
 | `m` | switch display mode |
 | `e` | end turn |
+| `q` | return to the main menu |
 
 - Every action costs energy; a step also spends speed equal to the cell's movement cost (slow cells are drawn as yellow dots and cost 3).
 - Moving into an enemy attacks it, moving into an ally heals it.
@@ -58,6 +59,11 @@ Dependencies point strictly downward; there are no include cycles.
 | Rules | `MovementSystem` | Is a step or attack allowed, and what happens |
 | Control | `GameLoop`, `EnemyController` | Turn order, player input, AI |
 | View | `Visualizer`, `DisplayMode` | Draws a frame, read-only |
+| Campaign | `Game<LevelStrategy>`, level strategies | Build levels, preserve the player between levels, end the campaign |
+
+The main menu offers file-defined fixed levels, five generated levels, and endless generated levels. `Game` is parameterized by a strategy that supplies both level generation and the number of levels. Random levels increase enemy rank and stats and add statuses to more cells as the campaign progresses. The player keeps health, rank, experience, abilities, and upgrades between levels; energy is refilled and statuses are cleared.
+
+Fixed level files live under `levels/`. Each file starts with `width height`, followed by exactly `height` rows of `width` symbols. Supported symbols are `#` wall, `.` floor, `~` slow floor, `P` player start, `A` ally, and `E` enemy. A file must contain one player start and at least one enemy.
 
 Design decisions worth a look:
 
@@ -88,7 +94,7 @@ cmake --build build
 **Plain g++:**
 
 ```
-g++ -std=c++20 -I. main.cpp robot/*.cpp cell/*.cpp gamefield/*.cpp movement/*.cpp gameloop/*.cpp visualizer/*.cpp robotfactory/*.cpp enemycontroller/*.cpp ability/*.cpp status/*.cpp -o game
+g++ -std=c++20 -I. main.cpp game/*.cpp level/*.cpp robot/*.cpp cell/*.cpp gamefield/*.cpp movement/*.cpp gameloop/*.cpp visualizer/*.cpp robotfactory/*.cpp enemycontroller/*.cpp ability/*.cpp status/*.cpp -o game
 ./game
 ```
 
@@ -97,7 +103,10 @@ The terminal must support ANSI colors (Windows Terminal, PowerShell 7, most Linu
 ## Project structure
 
 ```
-main.cpp              sets up the field, robots and factory, starts the game
+main.cpp              initializes the launcher and starts the game
+game/                 templated campaign game and main menu launcher
+level/                fixed, finite random, and infinite level strategies
+levels/               sample fixed-level map files
 config/               game constants (numbers, keys, symbols)
 robot/, cell/, gamefield/, robotfactory/      data layer
 ability/              Ability interface, 4 abilities, AbilityFactory

@@ -4,108 +4,227 @@
 
 #include "gameloop.h"
 
-#include <cstddef>
-#include <limits>
+#include <stdexcept>
 
 #include "../config/game_constants.h"
 
-GameLoop::GameLoop(GameField &game_field, std::vector<Robot> &robots, std::vector<RobotFactory> &factories)
+GameLoop::GameLoop(GameField &game_field, std::vector<Robot> &robots,
+				std::vector<RobotFactory> &factories,
+				bool resume_in_progress)
 	: game_field_(game_field),
 	factories_(factories),
 	robots_(robots),
 	movement_system_(game_field_),
 	enemy_controller_(robots_, movement_system_, game_field_) {
-	for (const RobotFactory &factory: factories_) {
+	for (const RobotFactory &factory : factories_) {
 		factory.PlaceOn(game_field_);
 	}
-}
-
-
-Robot &GameLoop::FindPlayerRobot() const {
-	for (Robot &robot: robots_) {
-		if (robot.GetTeam() == Team::kPlayer) {
-			return robot;
+	if (resume_in_progress) {
+		RevealAroundPlayer();
+		Robot &player = FindPlayerRobot();
+		if (player.GetAbilities().empty()) {
+			phase_ = GamePhase::kChoosingStartingAbility;
+		} else if (player.ConsumeRankUp()) {
+			phase_ = GamePhase::kChoosingRankUpReward;
+		}
+	} else {
+		if (FindPlayerRobot().GetAbilities().empty()) {
+			RevealAroundPlayer();
+			phase_ = GamePhase::kChoosingStartingAbility;
+		} else {
+			StartTurn();
 		}
 	}
-	throw std::runtime_error("no player robot");
 }
 
-
-
-
-bool GameLoop::TryMoveRobot(Robot &robot, int target_row, int target_col) const {
-	Robot *opponent = enemy_controller_.FindRobotAt(target_row, target_col);
-	return movement_system_.Action(robot, opponent, target_row, target_col);
-}
-
-bool GameLoop::IsPlayerDefeated() const {
-	return FindPlayerRobot().GetHealth() == 0;
-}
-
-void GameLoop::RegenerateEnergy() {
-	for (Robot &robot: robots_) {
-		robot.RegenerateEnergy(kRegenerateEnergy);
+void GameLoop::ExecuteCommand(GameCommand command) {
+	if (phase_ == GamePhase::kFinished) {
+		return;
+	}
+	if (command == GameCommand::kExitToMenu) {
+		Finish(GameResult::kReturnToMenu);
+		return;
+	}
+	switch (phase_) {
+		case GamePhase::kChoosingStartingAbility:
+			ChooseStartingAbility(command);
+			break;
+		case GamePhase::kPlayerTurn:
+			ExecutePlayerCommand(command);
+			break;
+		case GamePhase::kChoosingRankUpReward:
+			ChooseRankUpReward(command);
+			break;
+		case GamePhase::kChoosingTarget:
+		case GamePhase::kFinished:
+			break;
 	}
 }
 
-void GameLoop::ResetSpeed() {
-	for (Robot &robot: robots_) {
-		robot.ResetSpeed();
+void GameLoop::SelectTarget(int row_offset, int col_offset) {
+	if (phase_ != GamePhase::kChoosingTarget) {
+		return;
 	}
-}
-
-
-void GameLoop::Run() {
-	ChooseStartingAbility();
-	while (!AllEnemiesDefeated() && !IsPlayerDefeated()) {
-		PlayTurn();
-	}
-	Visualizer visualizer;
-	visualizer.Draw(game_field_, robots_, factories_, display_mode_);
-	if (IsPlayerDefeated()) {
-		std::cout << "defeat" << std::endl;
-	} else {
-		std::cout << "victory" << std::endl;
-	}
-}
-
-
-bool GameLoop::HandlePlayerInput() {
 	Robot &player = FindPlayerRobot();
-	std::string input;
-	std::cin >> input;
-	if (input == kKeyEndTurn) {
+	player.UseAbility(pending_ability_index_, player.GetRow() + row_offset,
+					player.GetCol() + col_offset, game_field_, robots_);
+	FinishPlayerAction();
+}
+
+void GameLoop::CancelTargetSelection() {
+	if (phase_ == GamePhase::kChoosingTarget) {
+		phase_ = GamePhase::kPlayerTurn;
+	}
+}
+
+GamePhase GameLoop::GetPhase() const {
+	return phase_;
+}
+
+GameResult GameLoop::GetResult() const {
+	return result_;
+}
+
+const GameField &GameLoop::GetField() const {
+	return game_field_;
+}
+
+const std::vector<Robot> &GameLoop::GetRobots() const {
+	return robots_;
+}
+
+const std::vector<RobotFactory> &GameLoop::GetFactories() const {
+	return factories_;
+}
+
+std::vector<std::shared_ptr<Ability>> GameLoop::GetAbilityOptions() const {
+	std::vector<std::shared_ptr<Ability>> options;
+	for (int i = 0; i < kAbilityTypeCount; ++i) {
+		options.push_back(ability_factory_.Create(static_cast<AbilityType>(i)));
+	}
+	return options;
+}
+
+void GameLoop::ExecutePlayerCommand(GameCommand command) {
+	switch (command) {
+		case GameCommand::kMoveUp:
+			MovePlayer(-1, 0);
+			break;
+		case GameCommand::kMoveDown:
+			MovePlayer(1, 0);
+			break;
+		case GameCommand::kMoveLeft:
+			MovePlayer(0, -1);
+			break;
+		case GameCommand::kMoveRight:
+			MovePlayer(0, 1);
+			break;
+		case GameCommand::kEndTurn:
+			EndPlayerTurn();
+			break;
+		case GameCommand::kAbility1:
+		case GameCommand::kAbility2:
+		case GameCommand::kAbility3:
+		case GameCommand::kAbility4:
+			StartAbility(static_cast<std::size_t>(GetAbilitySlot(command)));
+			break;
+		default:
+			break;
+	}
+}
+
+void GameLoop::ChooseStartingAbility(GameCommand command) {
+	const int slot = GetAbilitySlot(command);
+	if (slot < 0 || slot >= kAbilityTypeCount) {
+		return;
+	}
+	FindPlayerRobot().AddAbility(ability_factory_.Create(static_cast<AbilityType>(slot)));
+	StartTurn();
+	phase_ = GamePhase::kPlayerTurn;
+}
+
+void GameLoop::ChooseRankUpReward(GameCommand command) {
+	const int slot = GetAbilitySlot(command);
+	if (slot < 0 || slot >= kAbilityTypeCount) {
+		return;
+	}
+	std::shared_ptr<Ability> chosen = ability_factory_.Create(static_cast<AbilityType>(slot));
+	FindPlayerRobot().AddOrUpgradeAbility(chosen);
+	FinishPlayerAction();
+}
+
+void GameLoop::MovePlayer(int row_offset, int col_offset) {
+	Robot &player = FindPlayerRobot();
+	TryMoveRobot(player, player.GetRow() + row_offset, player.GetCol() + col_offset);
+	FinishPlayerAction();
+}
+
+void GameLoop::StartAbility(std::size_t ability_index) {
+	Robot &player = FindPlayerRobot();
+	if (ability_index >= player.GetAbilities().size()) {
+		return;
+	}
+	if (player.GetAbilities()[ability_index]->NeedsTarget()) {
+		pending_ability_index_ = ability_index;
+		phase_ = GamePhase::kChoosingTarget;
+		return;
+	}
+	player.UseAbility(ability_index, player.GetRow(), player.GetCol(), game_field_, robots_);
+	FinishPlayerAction();
+}
+
+void GameLoop::EndPlayerTurn() {
+	enemy_controller_.AiTurn();
+	SpawnEnemies();
+	EndTurnAll();
+	RevealAroundPlayer();
+	if (!FinishLevelIfOver()) {
+		StartTurn();
+	}
+}
+
+void GameLoop::FinishPlayerAction() {
+	RevealAroundPlayer();
+	if (IsPlayerDefeated()) {
+		Finish(GameResult::kPlayerDefeated);
+		return;
+	}
+	Robot &player = FindPlayerRobot();
+	if (player.ConsumeRankUp()) {
+		phase_ = GamePhase::kChoosingRankUpReward;
+		return;
+	}
+	if (!FinishLevelIfOver()) {
+		phase_ = GamePhase::kPlayerTurn;
+	}
+}
+
+bool GameLoop::FinishLevelIfOver() {
+	if (IsPlayerDefeated()) {
+		Finish(GameResult::kPlayerDefeated);
 		return true;
 	}
-	if (input == kKeyChangeDisplayMode) {
-		display_mode_ = static_cast<DisplayMode>((static_cast<int>(display_mode_) + 1) % kDisplayModeCount);
-		return false;
+	if (AllEnemiesDefeated()) {
+		Finish(GameResult::kLevelCompleted);
+		return true;
 	}
-	if (IsMenuKey(input, player.GetAbilities().size())) {
-		UsePlayerAbility(player, static_cast<std::size_t>(input[0] - kFirstAbilityKey));
-		return false;
-	}
-	int row_offset = 0;
-	int col_offset = 0;
-	if (input == kKeyMoveUp) {
-		row_offset = -1;
-	} else if (input == kKeyMoveLeft) {
-		col_offset = -1;
-	} else if (input == kKeyMoveDown) {
-		row_offset = 1;
-	} else if (input == kKeyMoveRight) {
-		col_offset = 1;
-	} else {
-		return false;
-	}
-
-	TryMoveRobot(player, player.GetRow() + row_offset,
-				player.GetCol() + col_offset);
 	return false;
 }
 
+void GameLoop::Finish(GameResult result) {
+	phase_ = GamePhase::kFinished;
+	result_ = result;
+}
+
+int GameLoop::GetAbilitySlot(GameCommand command) const {
+	if (command < GameCommand::kAbility1 || command > GameCommand::kAbility4) {
+		return -1;
+	}
+	return static_cast<int>(command) - static_cast<int>(GameCommand::kAbility1);
+}
+
 bool GameLoop::AllEnemiesDefeated() const {
-	for (const Robot &robot: robots_) {
+	for (const Robot &robot : robots_) {
 		if (robot.GetTeam() == Team::kEnemy && robot.GetHealth() > 0) {
 			return false;
 		}
@@ -113,20 +232,40 @@ bool GameLoop::AllEnemiesDefeated() const {
 	return true;
 }
 
-void GameLoop::PlayTurn() {
+Robot &GameLoop::FindPlayerRobot() const {
+	for (Robot &robot : robots_) {
+		if (robot.GetTeam() == Team::kPlayer) {
+			return robot;
+		}
+	}
+	throw std::runtime_error("no player robot");
+}
+
+bool GameLoop::IsPlayerDefeated() const {
+	return FindPlayerRobot().GetHealth() == 0;
+}
+
+void GameLoop::StartTurn() {
 	ResetSpeed();
 	RegenerateEnergy();
 	RevealAroundPlayer();
-	Visualizer visualizer;
-	visualizer.Draw(game_field_, robots_, factories_, display_mode_);
-	while (!HandlePlayerInput()) {
-		HandleRankUps();
-		RevealAroundPlayer();
-		visualizer.Draw(game_field_, robots_, factories_, display_mode_);
+}
+
+void GameLoop::RegenerateEnergy() {
+	for (Robot &robot : robots_) {
+		robot.RegenerateEnergy(kRegenerateEnergy);
 	}
-	enemy_controller_.AiTurn();
-	SpawnEnemies();
-	EndTurnAll();
+}
+
+void GameLoop::ResetSpeed() {
+	for (Robot &robot : robots_) {
+		robot.ResetSpeed();
+	}
+}
+
+bool GameLoop::TryMoveRobot(Robot &robot, int target_row, int target_col) const {
+	Robot *opponent = enemy_controller_.FindRobotAt(target_row, target_col);
+	return movement_system_.Action(robot, opponent, target_row, target_col);
 }
 
 void GameLoop::RevealAroundPlayer() {
@@ -148,20 +287,17 @@ void GameLoop::RevealAroundPlayer() {
 }
 
 bool GameLoop::IsCellFree(int row, int col) const {
-	return (game_field_.IsInside(row, col) && game_field_.GetCell(row, col).GetWalkable() && enemy_controller_.FindRobotAt(row, col) ==
-			nullptr);
+	return (game_field_.IsInside(row, col) && game_field_.GetCell(row, col).GetWalkable() &&
+			enemy_controller_.FindRobotAt(row, col) == nullptr);
 }
 
-
-
-
 void GameLoop::SpawnEnemies() {
-	for (RobotFactory &factory: factories_) {
+	for (RobotFactory &factory : factories_) {
 		factory.EndTurn();
 		if (!factory.IsReadyToSpawn()) {
 			continue;
 		}
-		for (const std::pair<int, int> &cell: factory.GetAdjacentCells()) {
+		for (const std::pair<int, int> &cell : factory.GetAdjacentCells()) {
 			if (IsCellFree(cell.first, cell.second)) {
 				robots_.push_back(factory.CreateEnemy(cell.first, cell.second));
 				break;
@@ -170,70 +306,8 @@ void GameLoop::SpawnEnemies() {
 	}
 }
 
-void GameLoop::ChooseStartingAbility() {
-	std::cout << "Choose your starting ability:" << std::endl;
-	for (int i = 0; i < kAbilityTypeCount; ++i) {
-		std::shared_ptr<Ability> ability = ability_factory_.Create(static_cast<AbilityType>(i));
-		std::cout << (i + 1) << ") " << ability->GetName() << " (energy " << ability->GetEnergyCost() << ")"
-				<< std::endl;
-	}
-	std::size_t choice = ReadMenuChoice(kAbilityTypeCount);
-	FindPlayerRobot().AddAbility(ability_factory_.Create(static_cast<AbilityType>(choice)));
-}
-
-bool GameLoop::IsMenuKey(const std::string &input, std::size_t option_count) const {
-	return input.size() == 1 && input[0] >= kFirstAbilityKey &&
-			static_cast<std::size_t>(input[0] - kFirstAbilityKey) < option_count;
-}
-
-std::size_t GameLoop::ReadMenuChoice(std::size_t option_count) const {
-	std::string input;
-	std::cin >> input;
-	while (!IsMenuKey(input, option_count)) {
-		if (!std::cin) {
-			throw std::runtime_error("input closed");
-		}
-		std::cin >> input;
-	}
-	return static_cast<std::size_t>(input[0] - kFirstAbilityKey);
-}
-
-void GameLoop::HandleRankUps() {
-	Robot &player = FindPlayerRobot();
-	while (player.ConsumeRankUp()) {
-		ChooseRankUpReward(player);
-	}
-}
-
-void GameLoop::ChooseRankUpReward(Robot &player) {
-	std::cout << "Rank up choose reward:" << std::endl;
-	for (int i = 0; i < kAbilityTypeCount; ++i) {
-		std::cout << (i + 1) << ") " << ability_factory_.Create(static_cast<AbilityType>(i))->GetName() << std::endl;
-	}
-	AbilityType chosen = static_cast<AbilityType>(ReadMenuChoice(kAbilityTypeCount));
-	player.AddOrUpgradeAbility(ability_factory_.Create(chosen));
-}
-
-void GameLoop::UsePlayerAbility(Robot &player, std::size_t index) const {
-	int target_row = player.GetRow();
-	int target_col = player.GetCol();
-	if (player.GetAbilities()[index]->NeedsTarget()) {
-		std::cout << "Target offset (rows cols): ";
-		int row_offset = 0;
-		int col_offset = 0;
-		if (!(std::cin >> row_offset >> col_offset)) {
-			std::cin.clear();
-			std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-			return;
-		}
-		target_row += row_offset;
-		target_col += col_offset;
-	}
-	player.UseAbility(index, target_row, target_col, game_field_, robots_);
-}
-
 void GameLoop::EndTurnAll() {
-	for (Robot &robot: robots_) {
+	for (Robot &robot : robots_) {
 		if (robot.GetHealth() > 0) {
 			robot.EndTurn();
 		}

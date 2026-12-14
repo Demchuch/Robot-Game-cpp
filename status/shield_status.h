@@ -11,6 +11,10 @@ class ShieldStatus : public StatusBase {
 public:
 	explicit ShieldStatus(int capacity);
 
+	StatusType GetType() const override;
+
+	int GetValue() const override;
+
 	std::string GetName() const override;
 
 	void Stack(const Status &other) override;

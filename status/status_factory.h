@@ -13,6 +13,8 @@
 class StatusFactory {
 public:
 	std::shared_ptr<Status> Create(StatusType type) const;
+
+	std::shared_ptr<Status> Create(StatusType type, int value) const;
 };
 
 #endif  // OOP_STATUS_STATUS_FACTORY_H_

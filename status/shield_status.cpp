@@ -14,6 +14,14 @@ ShieldStatus::ShieldStatus(int capacity) {
 	capacity_ = capacity;
 }
 
+StatusType ShieldStatus::GetType() const {
+	return StatusType::kShield;
+}
+
+int ShieldStatus::GetValue() const {
+	return capacity_;
+}
+
 std::string ShieldStatus::GetName() const {
 	return "Shield";
 }

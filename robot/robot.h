@@ -90,6 +90,8 @@ public:
 
 	bool ConsumeRankUp();
 
+	int GetPendingRankUps() const;
+
 	void AddStatus(std::shared_ptr<Status> status);
 
 	const std::vector<std::shared_ptr<Status> > &GetStatuses() const;
@@ -98,8 +100,14 @@ public:
 
 	void EndTurn();
 
+	void PrepareForNextLevel(int row, int col);
+
+	void RestoreState(int health, int energy, int experience, int rank, int remaining_speed, int pending_rank_ups);
+
 private:
 	void RemoveExpiredStatuses();
+
+	void ClearStatuses();
 
 
 	bool SpendSpeed(int amount);

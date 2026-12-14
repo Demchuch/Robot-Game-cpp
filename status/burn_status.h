@@ -11,6 +11,10 @@ class BurnStatus : public StatusBase {
 public:
 	explicit BurnStatus(int turns);
 
+	StatusType GetType() const override;
+
+	int GetValue() const override;
+
 	std::string GetName() const override;
 
 	void Stack(const Status &other) override;

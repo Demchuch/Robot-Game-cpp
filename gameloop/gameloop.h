@@ -4,25 +4,44 @@
 
 #ifndef OOP_GAMELOOP_H
 #define OOP_GAMELOOP_H
-#include "../gamefield/gamefield.h"
-#include "../robot/robot.h"
-#include "../movement/movement.h"
-#include "../visualizer/visualizer.h"
-#include "../cell/cell.h"
 #include <cstddef>
-#include <iostream>
-#include <string>
-#include <stdexcept>
+#include <memory>
 #include <vector>
-#include "../enemycontroller/enemycontroller.h"
+
+#include "../ability/ability.h"
 #include "../ability/ability_factory.h"
-#include "../visualizer/display_mode.h"
+#include "../enemycontroller/enemycontroller.h"
+#include "../game/game_result.h"
+#include "../gamefield/gamefield.h"
+#include "../input/game_command.h"
+#include "../movement/movement.h"
+#include "../robot/robot.h"
+#include "../robotfactory/robotfactory.h"
+#include "game_phase.h"
 
 class GameLoop {
 public:
-	GameLoop(GameField &game_field, std::vector<Robot> &robots, std::vector<RobotFactory> &factories);
+	GameLoop(GameField &game_field, std::vector<Robot> &robots,
+			std::vector<RobotFactory> &factories,
+			bool resume_in_progress = false);
 
-	void Run();
+	void ExecuteCommand(GameCommand command);
+
+	void SelectTarget(int row_offset, int col_offset);
+
+	void CancelTargetSelection();
+
+	GamePhase GetPhase() const;
+
+	GameResult GetResult() const;
+
+	const GameField &GetField() const;
+
+	const std::vector<Robot> &GetRobots() const;
+
+	const std::vector<RobotFactory> &GetFactories() const;
+
+	std::vector<std::shared_ptr<Ability>> GetAbilityOptions() const;
 
 private:
 	GameField &game_field_;
@@ -31,24 +50,37 @@ private:
 	MovementSystem movement_system_;
 	EnemyController enemy_controller_;
 	AbilityFactory ability_factory_;
-	DisplayMode display_mode_ = DisplayMode::kStandard;
+	GamePhase phase_ = GamePhase::kPlayerTurn;
+	GameResult result_ = GameResult::kLevelCompleted;
+	std::size_t pending_ability_index_ = 0;
 
-	bool IsMenuKey(const std::string &input, std::size_t option_count) const;
+	void ExecutePlayerCommand(GameCommand command);
 
-	std::size_t ReadMenuChoice(std::size_t option_count) const;
+	void ChooseStartingAbility(GameCommand command);
+
+	void ChooseRankUpReward(GameCommand command);
+
+	void MovePlayer(int row_offset, int col_offset);
+
+	void StartAbility(std::size_t ability_index);
+
+	void EndPlayerTurn();
+
+	void FinishPlayerAction();
+
+	bool FinishLevelIfOver();
+
+	void Finish(GameResult result);
+
+	int GetAbilitySlot(GameCommand command) const;
 
 	bool AllEnemiesDefeated() const;
-
-	void PlayTurn();
 
 	Robot &FindPlayerRobot() const;
 
 	bool IsPlayerDefeated() const;
 
-	bool HandlePlayerInput();
-
-
-
+	void StartTurn();
 
 	void RegenerateEnergy();
 
@@ -62,17 +94,7 @@ private:
 
 	void SpawnEnemies();
 
-	void ChooseStartingAbility();
-
-	void HandleRankUps();
-
-	void ChooseRankUpReward(Robot &player);
-
-	void UsePlayerAbility(Robot &player, std::size_t index) const;
-
 	void EndTurnAll();
-
-
 };
 
 

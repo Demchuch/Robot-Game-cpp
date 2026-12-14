@@ -9,6 +9,10 @@
 
 class OverloadStatus : public StatusBase {
 public:
+	StatusType GetType() const override;
+
+	int GetValue() const override;
+
 	std::string GetName() const override;
 
 	void Stack(const Status &other) override;

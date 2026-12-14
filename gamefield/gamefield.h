@@ -27,6 +27,8 @@ public:
 
 	void RevealCell(int row, int col);
 
+	void SetCellKnown(int row, int col, bool is_known);
+
 	void SetWalkableArea(int top_row, int left_col, int height, int width, bool is_walkable);
 
 	void ClearVisibility();
@@ -37,9 +39,9 @@ public:
 
 	void GenerateStatuses();
 
-private:
-	int RollStatusCount() const;
+	void GenerateStatuses(int chance_percent);
 
+private:
 	StatusType RollStatusType() const;
 
 	int width_;

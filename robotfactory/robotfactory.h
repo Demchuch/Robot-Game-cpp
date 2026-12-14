@@ -21,6 +21,12 @@ public:
 
 	int GetCol() const;
 
+	int GetTurnsBetweenSpawns() const;
+
+	int GetTurnsSinceSpawn() const;
+
+	void SetTurnsSinceSpawn(int turns);
+
 	void EndTurn();
 
 	bool IsReadyToSpawn() const;

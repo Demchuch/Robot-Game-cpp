@@ -53,10 +53,18 @@ const int kNoStatusChance = 90;
 const int kOneStatusChance = 5;
 
 
-const int kVisionRadius = 50;
+const int kVisionRadius = 10;
+
+
+const int kRandomLevelCount = 5;
+const int kRandomAllyCount = 1;
+const int kFixedLevelCount = 2;
+const char *const kFixedLevel1File = "levels/level1.txt";
+const char *const kFixedLevel2File = "levels/level2.txt";
 
 
 const int kFactorySize = 2;
+const int kFactorySpawnInterval = 10;
 const int kSpawnedMaxHealth = 80;
 const int kSpawnedAttackPower = 20;
 const int kSpawnedExperienceToNextRank = 100;
@@ -64,16 +72,11 @@ const int kSpawnedMaxEnergy = 50;
 const int kSpawnedSpeed = 3;
 
 
-const char *const kKeyMoveUp = "w";
-const char *const kKeyMoveLeft = "a";
-const char *const kKeyMoveDown = "s";
-const char *const kKeyMoveRight = "d";
-const char *const kKeyEndTurn = "e";
-const char kFirstAbilityKey = '1';
-const char *const kKeyChangeDisplayMode = "m";
+const char *const kControlsFile = "controls.txt";
+const char *const kSaveFile = "save.txt";
 const int kDisplayModeCount = 4;
 const int kAbilityColumnWidth = 10;
-const char *const kControlsHelp = "w/a/s/d - move, e - end turn, 1-4 - use ability, m - display mode";
+const int kMaxAbilityUpgrades = 100;
 
 
 const char *const kUnknownCellSymbol = " ";

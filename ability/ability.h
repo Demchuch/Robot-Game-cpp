@@ -25,6 +25,8 @@ public:
 	virtual AbilityType GetType() const = 0;
 
 	virtual bool NeedsTarget() const = 0;
+
+	virtual int GetUpgradeCount() const = 0;
 };
 
 #endif  // OOP_ABILITY_ABILITY_H_

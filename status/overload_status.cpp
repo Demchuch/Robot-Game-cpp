@@ -4,6 +4,14 @@
 
 #include "overload_status.h"
 
+StatusType OverloadStatus::GetType() const {
+	return StatusType::kOverload;
+}
+
+int OverloadStatus::GetValue() const {
+	return is_used_ ? 0 : 1;
+}
+
 std::string OverloadStatus::GetName() const {
 	return "Overload";
 }

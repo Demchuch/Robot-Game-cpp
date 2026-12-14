@@ -31,6 +31,10 @@ void Cell::SetKnown() {
 	is_known_ = true;
 }
 
+void Cell::SetKnown(bool is_known) {
+	is_known_ = is_known;
+}
+
 void Cell::SetWalkable(bool is_walkable) {
 	is_walkable_ = is_walkable;
 }

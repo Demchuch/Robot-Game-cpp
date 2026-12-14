@@ -25,3 +25,20 @@ std::shared_ptr<Status> StatusFactory::Create(StatusType type) const {
 	}
 	throw std::invalid_argument("unknown status type");
 }
+
+std::shared_ptr<Status> StatusFactory::Create(StatusType type, int value) const {
+	switch (type) {
+		case StatusType::kSlow:
+			return std::make_shared<SlowStatus>(value);
+		case StatusType::kOverload:
+			if (value != 1) {
+				throw std::invalid_argument("invalid overload status value");
+			}
+			return std::make_shared<OverloadStatus>();
+		case StatusType::kBurn:
+			return std::make_shared<BurnStatus>(value);
+		case StatusType::kShield:
+			return std::make_shared<ShieldStatus>(value);
+	}
+	throw std::invalid_argument("unknown status type");
+}

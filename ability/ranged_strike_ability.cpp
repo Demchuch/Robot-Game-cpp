@@ -37,6 +37,7 @@ std::string RangedStrikeAbility::GetName() const {
 
 void RangedStrikeAbility::Upgrade() {
 	damage_ += kRangedStrikeDamageUpgrade;
+	++upgrade_count_;
 }
 
 bool RangedStrikeAbility::Use(Robot &user, int target_row, int target_col,
@@ -74,4 +75,8 @@ AbilityType RangedStrikeAbility::GetType() const {
 
 bool RangedStrikeAbility::NeedsTarget() const {
 	return true;
+}
+
+int RangedStrikeAbility::GetUpgradeCount() const {
+	return upgrade_count_;
 }

@@ -63,6 +63,13 @@ void GameField::RevealCell(int row, int col) {
 	cells_[row][col].SetVisible(true);
 }
 
+void GameField::SetCellKnown(int row, int col, bool is_known) {
+	if (!IsInside(row, col)) {
+		throw std::invalid_argument("cell is outside the field");
+	}
+	cells_[row][col].SetKnown(is_known);
+}
+
 
 void GameField::SetMovementCost(int row, int col, int cost) {
 	if (!IsInside(row, col)) {
@@ -105,28 +112,27 @@ void GameField::RemoveCellStatus(int row, int col, std::size_t index) {
 	cells_[row][col].RemoveStatusAt(index);
 }
 
-int GameField::RollStatusCount() const {
-	int roll = std::rand() % kPercentTotal;
-	if (roll < kNoStatusChance) {
-		return 0;
-	}
-	if (roll < kNoStatusChance + kOneStatusChance) {
-		return 1;
-	}
-	return kMaxCellStatuses;
-}
-
 StatusType GameField::RollStatusType() const {
 	return static_cast<StatusType>(std::rand() % kStatusTypeCount);
 }
 
 void GameField::GenerateStatuses() {
+	GenerateStatuses(kPercentTotal - kNoStatusChance);
+}
+
+void GameField::GenerateStatuses(int chance_percent) {
+	if (chance_percent < 0 || chance_percent > kPercentTotal) {
+		throw std::invalid_argument("status chance must be between 0 and 100");
+	}
 	for (int row = 0; row < height_; ++row) {
 		for (int col = 0; col < width_; ++col) {
 			if (!cells_[row][col].GetWalkable()) {
 				continue;
 			}
-			int count = RollStatusCount();
+			int count = std::rand() % kPercentTotal < chance_percent ? 1 : 0;
+			if (count > 0 && std::rand() % kPercentTotal < chance_percent / 3) {
+				count = 2;
+			}
 			for (int i = 0; i < count; ++i) {
 				cells_[row][col].AddStatus(RollStatusType());
 			}

@@ -5,6 +5,7 @@
 #include "robot.h"
 
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 
 #include "../config/game_constants.h"
@@ -140,7 +141,11 @@ void Robot::RankUp() {
 	max_health_ += kRankUpHealthBonus;
 	attack_power_ += kRankUpAttackBonus;
 	max_energy_ += kRankUpEnergyBonus;
-	experience_to_next_rank_ *= kRankUpExperienceMultiplier;
+	if (experience_to_next_rank_ <= std::numeric_limits<int>::max() / kRankUpExperienceMultiplier) {
+		experience_to_next_rank_ *= kRankUpExperienceMultiplier;
+	} else {
+		experience_to_next_rank_ = std::numeric_limits<int>::max();
+	}
 	health_ = max_health_;
 	energy_ = max_energy_;
 	++pending_rank_ups_;
@@ -197,8 +202,13 @@ void Robot::GainExperience(int amount) {
 	if (amount < 0) {
 		throw std::invalid_argument("experience must not be negative");
 	}
-	experience_ += amount;
-	while (experience_ >= experience_to_next_rank_) {
+	if (experience_ <= std::numeric_limits<int>::max() - amount) {
+		experience_ += amount;
+	} else {
+		experience_ = std::numeric_limits<int>::max();
+	}
+	while (experience_ >= experience_to_next_rank_ &&
+		   experience_to_next_rank_ < std::numeric_limits<int>::max()) {
 		RankUp();
 	}
 }
@@ -341,6 +351,10 @@ bool Robot::ConsumeRankUp() {
 	return true;
 }
 
+int Robot::GetPendingRankUps() const {
+	return pending_rank_ups_;
+}
+
 void Robot::AddStatus(std::shared_ptr<Status> status) {
 	if (status == nullptr) {
 		throw std::invalid_argument("status must not be null");
@@ -373,6 +387,51 @@ void Robot::EndTurn() {
 		status->OnTurnEnd(*this);
 	}
 	RemoveExpiredStatuses();
+}
+
+void Robot::PrepareForNextLevel(int row, int col) {
+	if (row < 0 || col < 0) {
+		throw std::invalid_argument("position must not be negative");
+	}
+	row_ = row;
+	col_ = col;
+	energy_ = max_energy_;
+	remaining_speed_ = speed_;
+	ClearStatuses();
+}
+
+void Robot::RestoreState(int health, int energy, int experience, int rank, int remaining_speed,
+						int pending_rank_ups) {
+	if (health < 0 || health > max_health_) {
+		throw std::invalid_argument("invalid health value");
+	}
+	if (energy < 0 || energy > max_energy_) {
+		throw std::invalid_argument("invalid energy value");
+	}
+	if (experience < 0 ||
+		(experience_to_next_rank_ < std::numeric_limits<int>::max() &&
+		 experience >= experience_to_next_rank_)) {
+		throw std::invalid_argument("invalid experience value");
+	}
+	if (rank < kInitialRank) {
+		throw std::invalid_argument("invalid rank value");
+	}
+	if (remaining_speed < 0 || remaining_speed > speed_) {
+		throw std::invalid_argument("invalid remaining_speed value");
+	}
+	if (pending_rank_ups < 0) {
+		throw std::invalid_argument("invalid pending_rank_ups value");
+	}
+	health_ = health;
+	energy_ = energy;
+	experience_ = experience;
+	rank_ = rank;
+	remaining_speed_ = remaining_speed;
+	pending_rank_ups_ = pending_rank_ups;
+}
+
+void Robot::ClearStatuses() {
+	statuses_.clear();
 }
 
 void Robot::RemoveExpiredStatuses() {

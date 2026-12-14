@@ -17,6 +17,14 @@ BurnStatus::BurnStatus(int turns) {
 	turns_ = turns;
 }
 
+StatusType BurnStatus::GetType() const {
+	return StatusType::kBurn;
+}
+
+int BurnStatus::GetValue() const {
+	return turns_;
+}
+
 std::string BurnStatus::GetName() const {
 	return "Burn";
 }

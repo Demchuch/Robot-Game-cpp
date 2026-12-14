@@ -14,6 +14,14 @@ SlowStatus::SlowStatus(int turns) {
 	turns_ = turns;
 }
 
+StatusType SlowStatus::GetType() const {
+	return StatusType::kSlow;
+}
+
+int SlowStatus::GetValue() const {
+	return turns_;
+}
+
 std::string SlowStatus::GetName() const {
 	return "Slow";
 }

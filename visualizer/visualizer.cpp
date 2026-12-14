@@ -4,7 +4,6 @@
 
 #include "visualizer.h"
 
-
 #include <iomanip>
 #include <iostream>
 
@@ -52,7 +51,7 @@ std::string Visualizer::GetCellSymbol(const GameField &field, const std::vector<
 }
 
 const Robot *Visualizer::FindVisibleRobotAt(const std::vector<Robot> &robots, int row, int col) const {
-	for (const Robot &robot: robots) {
+	for (const Robot &robot : robots) {
 		if (robot.GetHealth() > 0 && robot.GetRow() == row && robot.GetCol() == col) {
 			return &robot;
 		}
@@ -76,7 +75,7 @@ std::string Visualizer::GetModeDescription(DisplayMode mode) const {
 
 void Visualizer::DrawHud(const GameField &field, const std::vector<Robot> &robots, DisplayMode mode) const {
 	const Robot *player = nullptr;
-	for (const Robot &robot: robots) {
+	for (const Robot &robot : robots) {
 		if (robot.GetTeam() == Team::kPlayer) {
 			player = &robot;
 		}
@@ -84,10 +83,11 @@ void Visualizer::DrawHud(const GameField &field, const std::vector<Robot> &robot
 	if (player != nullptr) {
 		DrawPlayer(*player);
 		std::cout << std::endl;
-		std::cout << std::left << std::setw(4) << "WHO" << std::setw(7) << "OFFSET" << "  " << std::setw(7) << "HP"
-				<< "  " << std::setw(7) << "EN" << "  " << std::setw(kAbilityColumnWidth) << "ABILITY" << "  "
-				<< "STATUS" << std::right << std::endl;
-		for (const Robot &robot: robots) {
+		std::cout << std::left << std::setw(4) << "WHO" << std::setw(7) << "OFFSET" << "  "
+				<< std::setw(7) << "HP" << "  " << std::setw(7) << "EN" << "  "
+				<< std::setw(kAbilityColumnWidth) << "ABILITY" << "  " << "STATUS" << std::right
+				<< std::endl;
+		for (const Robot &robot : robots) {
 			bool is_visible = field.GetCell(robot.GetRow(), robot.GetCol()).GetVisible();
 			if (robot.GetTeam() != Team::kPlayer && robot.GetHealth() > 0 && is_visible) {
 				DrawRobotRow(robot, *player);
@@ -95,7 +95,44 @@ void Visualizer::DrawHud(const GameField &field, const std::vector<Robot> &robot
 		}
 	}
 	std::cout << std::endl << "Display mode: " << GetModeDescription(mode) << std::endl;
-	std::cout << kControlsHelp << std::endl;
+}
+
+void Visualizer::DrawLevelNumber(int level_number) const {
+	std::cout << "Level: " << level_number << std::endl;
+}
+
+void Visualizer::DrawControlsHelp(const std::string &help_text) const {
+	std::cout << help_text << std::endl;
+}
+
+void Visualizer::DrawAbilityChoice(const std::string &title,
+								const std::vector<std::shared_ptr<Ability>> &options) const {
+	std::cout << title << std::endl;
+	int number = 1;
+	for (const std::shared_ptr<Ability> &option : options) {
+		std::cout << "[" << number << "] " << DescribeAbility(*option) << std::endl;
+		++number;
+	}
+}
+
+void Visualizer::DrawTargetPrompt() const {
+	std::cout << "Target offset (rows cols), anything else cancels: ";
+}
+
+void Visualizer::DrawMessage(const std::string &message) const {
+	std::cout << message << std::endl;
+}
+
+void Visualizer::DrawPrompt(const std::string &prompt) const {
+	std::cout << prompt;
+}
+
+void Visualizer::ClearScreen() const {
+	std::cout << kClearScreenSequence;
+}
+
+std::string Visualizer::DescribeAbility(const Ability &ability) const {
+	return ability.GetName() + " (" + std::to_string(ability.GetEnergyCost()) + ")";
 }
 
 void Visualizer::DrawPlayer(const Robot &player) const {
@@ -103,31 +140,31 @@ void Visualizer::DrawPlayer(const Robot &player) const {
 			<< "  EN " << player.GetEnergy() << "/" << player.GetMaxEnergy()
 			<< "  SPD " << player.GetRemainingSpeed() << "/" << player.GetSpeed()
 			<< "  RANK " << player.GetRank()
-			<< " (XP " << player.GetExperience() << "/" << player.GetExperienceToNextRank() << ")" << std::endl;
+			<< " (XP " << player.GetExperience() << "/" << player.GetExperienceToNextRank() << ")"
+			<< std::endl;
 	std::cout << "  Status: " << GetStatusNames(player) << std::endl;
 	std::cout << "  Abilities:";
 	int number = 1;
-	for (const std::shared_ptr<Ability> &ability: player.GetAbilities()) {
-		std::cout << " [" << number << "] " << ability->GetName() << " (" << ability->GetEnergyCost() << ")";
+	for (const std::shared_ptr<Ability> &ability : player.GetAbilities()) {
+		std::cout << " [" << number << "] " << DescribeAbility(*ability);
 		++number;
 	}
 	std::cout << std::endl;
 }
-
 
 void Visualizer::DrawRobotRow(const Robot &robot, const Robot &player) const {
 	std::cout << GetRobotSymbol(robot.GetTeam()) << "   ";
 	std::cout << std::showpos << std::setw(3) << robot.GetRow() - player.GetRow() << " "
 			<< std::setw(3) << robot.GetCol() - player.GetCol() << std::noshowpos << "  ";
 	std::cout << std::setw(3) << robot.GetHealth() << "/" << std::setw(3) << robot.GetMaxHealth()
-			<< "  " << std::setw(3) << robot.GetEnergy() << "/" << std::setw(3) << robot.GetMaxEnergy() << "  "
-			<< std::left << std::setw(kAbilityColumnWidth) << GetAbilityNames(robot) << std::right << "  "
-			<< GetStatusNames(robot) << std::endl;
+			<< "  " << std::setw(3) << robot.GetEnergy() << "/" << std::setw(3) << robot.GetMaxEnergy()
+			<< "  " << std::left << std::setw(kAbilityColumnWidth) << GetAbilityNames(robot)
+			<< std::right << "  " << GetStatusNames(robot) << std::endl;
 }
 
 std::string Visualizer::GetStatusNames(const Robot &robot) const {
 	std::string names;
-	for (const std::shared_ptr<Status> &status: robot.GetStatuses()) {
+	for (const std::shared_ptr<Status> &status : robot.GetStatuses()) {
 		names += status->GetName() + " ";
 	}
 	return names.empty() ? "-" : names;
@@ -135,14 +172,14 @@ std::string Visualizer::GetStatusNames(const Robot &robot) const {
 
 std::string Visualizer::GetAbilityNames(const Robot &robot) const {
 	std::string names;
-	for (const std::shared_ptr<Ability> &ability: robot.GetAbilities()) {
+	for (const std::shared_ptr<Ability> &ability : robot.GetAbilities()) {
 		names += ability->GetName() + " ";
 	}
 	return names.empty() ? "-" : names;
 }
 
 bool Visualizer::IsFactoryAt(const std::vector<RobotFactory> &factories, int row, int col) const {
-	for (const RobotFactory &factory: factories) {
+	for (const RobotFactory &factory : factories) {
 		if (factory.Occupies(row, col)) {
 			return true;
 		}

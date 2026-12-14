@@ -37,6 +37,7 @@ std::string AreaStrikeAbility::GetName() const {
 
 void AreaStrikeAbility::Upgrade() {
 	radius_ += kAreaStrikeRadiusUpgrade;
+	++upgrade_count_;
 }
 
 bool AreaStrikeAbility::Use(Robot &user, int /*target_row*/, int /*target_col*/,
@@ -70,4 +71,8 @@ AbilityType AreaStrikeAbility::GetType() const {
 
 bool AreaStrikeAbility::NeedsTarget() const {
 	return false;
+}
+
+int AreaStrikeAbility::GetUpgradeCount() const {
+	return upgrade_count_;
 }

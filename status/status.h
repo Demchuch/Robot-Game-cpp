@@ -7,11 +7,17 @@
 
 #include <string>
 
+#include "status_type.h"
+
 class Robot;
 
 class Status {
 public:
 	virtual ~Status() = default;
+
+	virtual StatusType GetType() const = 0;
+
+	virtual int GetValue() const = 0;
 
 	virtual std::string GetName() const = 0;
 
