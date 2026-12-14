@@ -1,0 +1,14 @@
+# <command> <key>
+move_up w
+move_down s
+move_left a
+move_right d
+end_turn e
+ability_1 1
+ability_2 2
+ability_3 3
+ability_4 4
+change_display_mode m
+save_game k
+load_game l
+exit_to_menu q
